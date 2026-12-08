@@ -24,8 +24,8 @@ def name {nm τ} (_ : @Cell η dec_η nm τ) : η :=
 def type {nm τ} (_ : @Cell η dec_η nm τ) := τ
 
 def rename {nm τ} : Cell (η := η) nm τ → (nm' : η) → Cell nm' τ
-| Cell.emp, nm => Cell.emp
-| Cell.val x, nm => Cell.val x
+| Cell.emp, _ => Cell.emp
+| Cell.val x, _ => Cell.val x
 
 def map {nm : η} {α β} (f : α → β) : Cell nm α → Cell nm β
 | Cell.emp => Cell.emp
@@ -34,7 +34,7 @@ def map {nm : η} {α β} (f : α → β) : Cell nm α → Cell nm β
 theorem toOption_fromOption {nm : η} :
   ∀ (v : Option τ), toOption (fromOption (nm := nm) v) = v
 | none => rfl
-| some x => rfl
+| some _ => rfl
 
 end Cell
 

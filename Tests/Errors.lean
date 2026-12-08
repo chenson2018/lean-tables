@@ -384,6 +384,8 @@ def keep {sch : Schema}
   match getValue r "color" hcolor with
   | none => false
   | some b => b
+-- `color` is deliberately unused: this mirrors the buggy B2T2 program
+set_option linter.unusedVariables false in
 def countParticipants {sch : @Schema String}
   (t : Table sch) (color : String)
   (hcolor : sch.HasCol ("color", Bool) := by header) :=
@@ -435,6 +437,8 @@ def lastNameToDeptId {sch : Schema}
   | .succ n =>
     let matchedRow := getRow matchedTab 0 (hnrows ▸ Nat.zero_lt_succ _)
     getValue matchedRow "Department ID"
+-- `name` is deliberately unused: this mirrors the buggy B2T2 program
+set_option linter.unusedVariables false in
 def employeeToDept {emplSch deptSch : @Schema String}
   (name : String)
   (emplTab : Table emplSch)

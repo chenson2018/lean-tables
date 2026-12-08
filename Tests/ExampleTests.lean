@@ -844,7 +844,7 @@ Table.mk [
 #table_test
 (renameColumns gradebook
   (.cons ⟨("midterm", "final"), by name⟩
-  (.cons ⟨("final", "midterm"), by repeat apply Schema.HasName.tl; constructor⟩
+  (.cons ⟨("final", "midterm"), by repeat apply Schema.HasName.tl; constructor!⟩
    .nil)) :)
 =
 Table.mk [
@@ -1005,7 +1005,7 @@ selectMany students
     if n.val % 2 == 0
     then Table.mk [r]
     else head (Table.mk [r]) 0)
-  (λ r₁ r₂ => r₂)
+  (λ _ r₂ => r₂)
 =
 Table.mk [
   /[ "Bob" , 12  , "blue"         ],
@@ -1019,7 +1019,7 @@ def repeatRow {sch : @Schema String} : Row sch → Nat → Table sch
 #table_test
 selectMany gradebook
   (λ r ⟨n, _⟩ => repeatRow r n)
-  (λ r₁ r₂ =>
+  (λ _ r₂ =>
     Row.cons (Cell.fromOption (nm := "midterm") $ getValue r₂ "midterm")
     Row.nil)
 =

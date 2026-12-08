@@ -12,7 +12,7 @@ inductive Row {η : Type u_η} [DecidableEq η]
 
 -- Schema accessor -- need to declare before variable
 def Row.schema {η : Type u_η} [DecidableEq η] {schema : @Schema η}
-               (r : Row schema) := schema
+               (_ : Row schema) := schema
 
 variable {η : Type u_η} [dec_η : DecidableEq η] {schema : @Schema η}
 
@@ -56,8 +56,8 @@ def Row.certifiedFoldr {β} : {schema : @Schema η} →
               (z  : β) →
     Row schema → β
 | [], _, z, Row.nil => z
-| (c, τ)::ss, f, z, @Row.cons _ _ _ _ _ cell rs =>
-  f cell Schema.HasCol.hd (@certifiedFoldr β ss (λ {nm α} cell' h acc =>
+| (_, _)::ss, f, z, @Row.cons _ _ _ _ _ cell rs =>
+  f cell Schema.HasCol.hd (@certifiedFoldr β ss (λ cell' h acc =>
     f cell' (Schema.HasCol.tl h) acc
   ) z rs)
 
@@ -90,7 +90,7 @@ def Row.sieve {schema} :
 | true :: bs, Row.nil => Row.nil
 | false :: bs, Row.nil => Row.nil
 | true :: bs, Row.cons r rs => Row.cons r (sieve bs rs)
-| false :: bs, Row.cons r rs => sieve bs rs
+| false :: bs, Row.cons _ rs => sieve bs rs
 
 def Row.nth {schema} : (rs : @Row η dec_η schema) →
                        (n : Nat) →
@@ -111,25 +111,25 @@ def Row.nths {schema} :
 def Row.getCell {schema : @Schema η} {c : η} {τ : Type u}
     : Row schema → Schema.HasCol (c, τ) schema → Cell c τ
 | Row.cons cell cells, Schema.HasCol.hd => cell
-| Row.cons cell cells, Schema.HasCol.tl h => getCell cells h
+| Row.cons _ cells, Schema.HasCol.tl h => getCell cells h
 
 def Row.setCell {schema : @Schema η} {τ : Type u} {c : η}
     : Row schema → Schema.HasCol (c, τ) schema → Cell c τ → Row schema
-| Row.cons cell cells, Schema.HasCol.hd, newCell => Row.cons newCell cells
+| Row.cons _ cells, Schema.HasCol.hd, newCell => Row.cons newCell cells
 | Row.cons cell cells, Schema.HasCol.tl h, newCell =>
     Row.cons cell (setCell cells h newCell)
 
 def Row.retypeCell {schema : @Schema η} {τ₁ τ₂ : Type u} {c : η}
     : Row schema → (h : Schema.HasCol (c, τ₁) schema) → Cell c τ₂
       → Row (schema.retypeColumn (Schema.colImpliesName h) τ₂)
-| Row.cons cell cells, Schema.HasCol.hd, newCell => Row.cons newCell cells
+| Row.cons _ cells, Schema.HasCol.hd, newCell => Row.cons newCell cells
 | Row.cons cell cells, Schema.HasCol.tl h, newCell =>
     Row.cons cell (retypeCell cells h newCell)
 
 def Row.retypeCellByName {schema : @Schema η} {c : η}
     : Row schema → (h : Schema.HasName c schema) → Cell c τ₂
       → Row (schema.retypeColumn h τ₂)
-| Row.cons cell cells, Schema.HasName.hd, newCell => Row.cons newCell cells
+| Row.cons _ cells, Schema.HasName.hd, newCell => Row.cons newCell cells
 | Row.cons cell cells, Schema.HasName.tl h, newCell =>
     Row.cons cell (retypeCellByName cells h newCell)
 
@@ -152,7 +152,7 @@ def Row.pick {schema : @Schema η} :
                Row schema →
                (cs : List (CertifiedHeader schema)) →
                Row (Schema.fromCHeaders cs)
-| r, [] => Row.nil
+| _, [] => Row.nil
 | r, (c::cs) => Row.cons (Row.getCell r c.2) (pick r cs)
 
 def Row.isSubRow : {schema : @Schema η} →
@@ -170,7 +170,7 @@ decreasing_by assumption
 
 def Row.removeColumn {s : Schema} {c : η} :
     (h : s.HasName c) → Row s → Row (s.removeName h)
-| Schema.HasName.hd, Row.cons r rs => rs
+| Schema.HasName.hd, Row.cons _ rs => rs
 | Schema.HasName.tl h',Row.cons r rs => Row.cons r (removeColumn h' rs)
 
 def Row.removeColumns {s : @Schema η} :
@@ -211,9 +211,8 @@ def Row.retypedSubschemaPres :
   Row (RetypedSubschema.toSchema (Schema.map (λ ⟨h, pf⟩ =>
     ⟨h, Schema.hasRetypedName (retNm := retNm) (τ := τ) (hretNm := hretNm) pf⟩
   ) rs))
-| sch, retNm, τ, pf, [], Row.nil => Row.nil
+| _, _, _, _, [], Row.nil => Row.nil
 | sch, retNm, τ, pf, ⟨(_, _), _⟩ :: _, Row.cons c cs =>
-  have hterm : length cs < length (cons c cs) := Nat.lt_succ_self _
   Row.cons c $ retypedSubschemaPres cs
 
 
@@ -237,12 +236,10 @@ instance instDecidableEqRowNil : DecidableEq (@Row η _ [])
 instance instDecidableEqRowCons {ss : @Schema η}
          {nm : η}
          {τ : Type u}
-         [it : DecidableEq τ]
+         [DecidableEq τ]
          [ic : DecidableEq (Cell nm τ)]
          [ir : DecidableEq (Row ss)]
     : DecidableEq (Row ((nm, τ) :: ss)) :=
 λ (Row.cons c₁ r₁) (Row.cons c₂ r₂) =>
-  let hc_dec : Decidable (c₁ = c₂) := ic _ _
-  let hr_dec : Decidable (r₁ = r₂) := ir _ _
   let h_conj_dec : (Decidable (c₁ = c₂ ∧ r₁ = r₂)) := inferInstance
   congrArg Decidable (Row.cons.injEq c₁ r₁ c₂ r₂) ▸ h_conj_dec

@@ -33,13 +33,13 @@ by intros xs k
      . intros heq
        simp only [heq]
        rw [ite_true]
-       simp only [Prod.snd]
-       apply Nat.le_step
+       simp only
+       apply Nat.le_succ_of_le
        exact ih
      . intros hneq
        simp only [hneq]
        rw [ite_false]
-       simp only [Prod.fst]
+       simp only
        apply Nat.succ_le_succ
        exact ih
 
@@ -152,7 +152,7 @@ by intros xs k
        simp only [hfalse, ite_false, ih, filter]
        exact rfl
      | isTrue htrue =>
-       simp [htrue, ite_true, filter, ih, map]
+       simp [htrue, filter, ih]
 
 theorem List.matchKey_length_lt {κ} [DecidableEq κ] {ν}
                                 (k : κ) (kvs : List (κ × ν)) :
@@ -162,7 +162,7 @@ theorem List.matchKey_length_lt {κ} [DecidableEq κ] {ν}
 def List.groupPairsByKey {κ} [DecidableEq κ] {ν} : List (κ × ν) → List (κ × List ν)
 | [] => []
 | (k, v) :: kvs =>
-  have h_help : (matchKey kvs k).2.length < kvs.length.succ :=
+  have : (matchKey kvs k).2.length < kvs.length.succ :=
     matchKey_length_lt k kvs
 
   let fms := matchKey kvs k
@@ -177,22 +177,22 @@ theorem List.groupPairsByKey_matchKey_snd_length_cons [DecidableEq κ]
 calc
   1 + length (groupPairsByKey (matchKey ((k, v) :: xs) k).2)
   = 1 + length (groupPairsByKey (matchKey xs k).2) :=
-    by simp only [matchKey, length, ite_true]
+    by simp only [matchKey, ite_true]
   _ = length (groupPairsByKey (matchKey xs k).2) + 1 := Nat.add_comm _ _
   _ = length ((k, v :: (matchKey xs k).1) :: groupPairsByKey (matchKey xs k).2) :=
     rfl
-  _ = length (groupPairsByKey ((k, v) :: xs)) := by simp only [matchKey, groupPairsByKey]
+  _ = length (groupPairsByKey ((k, v) :: xs)) := by simp only [groupPairsByKey]
 
 theorem List.length_uniqueAux_matchKey {κ ν} [DecidableEq κ]
   (xs : List (κ × ν)) (k : κ) :
-  ∀ (acc : List κ) (hk : k ∈ acc),
+  ∀ (acc : List κ) (_ : k ∈ acc),
   (uniqueAux (map Prod.fst xs) acc).length
   = (uniqueAux (map Prod.fst (matchKey xs k).snd) acc).length :=
 by induction xs with
    | nil => intros; simp [matchKey, uniqueAux]
    | cons x xs ih =>
      intros acc hk
-     simp only [map, length, uniqueAux]
+     simp only [map, uniqueAux]
      cases Decidable.em (x.fst ∈ acc) with
      | inl hin =>
        simp only [hin, ite_true, matchKey]
@@ -217,7 +217,7 @@ instance (y : Nat) : Decidable (∀ x : Nat, x - y = x) :=
   else Decidable.isFalse (λ x => by
     have h1 : 1 - y = 1 := x 1
     have : y > 0 := Nat.zero_lt_of_ne_zero h
-    have := Nat.sub_lt (Nat.lt.base 0) this
+    have := Nat.sub_lt (Nat.lt_add_one 0) this
     apply absurd h1
     apply Nat.ne_of_lt this)
 
@@ -255,7 +255,7 @@ theorem List.matchKey_snd_sublist [DecidableEq κ] :
   have ih := matchKey_snd_sublist k kvs
   if h : kv.fst = k
   then by simp only [matchKey, h, ite_true]; exact Sublist.cons _ ih
-  else by simp only [matchKey, h, ite_true]; exact Sublist.cons_cons _ ih
+  else by simp only [matchKey, h]; exact Sublist.cons_cons _ ih
 
 theorem List.matchKey_snd_sublist_of_sublist [DecidableEq κ] :
   ∀ (k : κ) (xs ys : List (κ × ν)),
@@ -335,7 +335,7 @@ theorem List.mem_fst_matchKey_key_or_snd [DecidableEq κ] :
           cases ih with
           | inl => contradiction
           | inr => assumption
-termination_by ys x hx k => ys.length
+termination_by ys x _ _ => ys.length
 
 -- TODO: avoid copy/paste?
 theorem List.mem_fst_groupPairsByKey_key_or_snd [DecidableEq κ] :
@@ -384,7 +384,7 @@ theorem List.mem_fst_groupPairsByKey_key_or_snd [DecidableEq κ] :
           cases ih with
           | inl => contradiction
           | inr => assumption
-termination_by ys x hx k => ys.length
+termination_by ys x _ _ => ys.length
 
 /-
 Although tempting, the stronger claim
@@ -425,7 +425,7 @@ theorem List.all_in_map_fst_groupPairsByKey_of_sublist [DecidableEq κ] :
     simp only [groupPairsByKey] at hx
     simp only [map] at hx
     cases hx with
-    | head => constructor
+    | head => exact Mem.head _
     | tail _ htail =>
       apply Mem.tail
       have : (matchKey xs k).snd <+ (matchKey ys k).snd :=
@@ -433,7 +433,7 @@ theorem List.all_in_map_fst_groupPairsByKey_of_sublist [DecidableEq κ] :
       have hterm := matchKey_length_lt k ys
       apply all_in_map_fst_groupPairsByKey_of_sublist this
       assumption
-termination_by xs ys hsubl x hx => ys.length
+termination_by xs ys _ x _ => ys.length
 
 -- #check @List.not_mem_matchKey_self_snd
 -- #check @List.matchKey_snd_sublist
@@ -523,9 +523,9 @@ theorem List.mem_of_mem_injective_map (f : α → β) (hf : Injective f) :
   mem_map_of_mem
 
 theorem List.unique_of_map_injective_unique
-  (f : α → β) (hf : Injective f) : ∀ (xs : List α) (hxs : Unique xs),
+  (f : α → β) (hf : Injective f) : ∀ (xs : List α) (_ : Unique xs),
   Unique $ map f xs
-| [], hxs => Unique.nil
+| [], _ => Unique.nil
 | x :: xs, Unique.cons hxnin hndxs =>
   Unique.cons
     (λ hneg => absurd ((mem_of_mem_injective_map f hf x xs).mp hneg) hxnin)

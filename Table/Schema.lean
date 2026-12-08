@@ -198,7 +198,7 @@ theorem Schema.colImpliesName_eq_2 {sch' : @Schema η} {s hdr : @Header η}
 @[reducible]
 def Schema.cNameOfCHead {schema : @Schema η} :
       CertifiedHeader schema → CertifiedName schema
-| ⟨(nm, τ), pf⟩ => ⟨nm, Schema.colImpliesName pf⟩
+| ⟨(nm, _), pf⟩ => ⟨nm, Schema.colImpliesName pf⟩
 
 -- Schema functions
 -- Note: if written point-free, dot notation fails
@@ -226,7 +226,7 @@ def Schema.removeName {c : η} (s : @Schema η) (v_nm : s.HasName c) : @Schema �
   | .tl (r := r) h => r :: removeName _ h
 
 theorem Schema.removeName_eq_1 {η : Type u_η} [DecidableEq η]
-  {c : η} (hdr : @Header η) (ss : @Schema η) :
+  (hdr : @Header η) (ss : @Schema η) :
   removeName (hdr :: ss) Schema.HasName.hd = ss := rfl
 
 theorem Schema.removeName_eq_2 {η : Type u_η} [DecidableEq η]
@@ -274,10 +274,10 @@ def Schema.removeNamePres : {schema : @Schema η} →
                               {nm' : η} →
                               Schema.HasName nm' (schema.removeName n) →
                               Schema.HasName nm' schema
-| _ :: _, nm, Schema.HasName.hd, nm', pf => Schema.HasName.tl pf
-| (nm', τ) :: ss, nm, Schema.HasName.tl h, _, Schema.HasName.hd =>
+| _ :: _, _, Schema.HasName.hd, _, pf => Schema.HasName.tl pf
+| (nm', τ) :: _ss, nm, Schema.HasName.tl h, _, Schema.HasName.hd =>
   Schema.HasName.hd
-| s :: ss, nm, Schema.HasName.tl h, nm', Schema.HasName.tl h' =>
+| _s :: _ss, nm, Schema.HasName.tl h, nm', Schema.HasName.tl h' =>
   let ih := @removeNamePres _ nm h nm' h'
   Schema.HasName.tl ih
 
@@ -294,18 +294,18 @@ def Schema.removeHeaderPres :
     {hdr' : @Header η} →
     Schema.HasCol hdr' (schema.removeHeader h) →
     Schema.HasCol hdr' schema
-| _, _ :: _, HasCol.hd, hdr', pf => HasCol.tl pf
-| hdr, .(hdr') :: ss, HasCol.tl h, hdr', HasCol.hd => HasCol.hd
-| hdr, s :: ss, HasCol.tl h, _, HasCol.tl h' => HasCol.tl (removeHeaderPres h')
+| _, _ :: _, HasCol.hd, _, pf => HasCol.tl pf
+| hdr, _s :: _ss, HasCol.tl h, _, HasCol.hd => HasCol.hd
+| hdr, _s :: _ss, HasCol.tl h, _, HasCol.tl h' => HasCol.tl (removeHeaderPres h')
 
 @[reducible]
 def Schema.hasColOfRemoveName :
-  ∀ {sch : @Schema η} {nm} (c : η) (hneq : c ≠ nm),
+  ∀ {sch : @Schema η} {nm} (c : η) (_ : c ≠ nm),
   (hnm : sch.HasName nm) → sch.HasCol (c, τ) →
   Schema.HasCol (c, τ) (Schema.removeName sch hnm)
-| _ :: sch', nm, c, hneq, .hd, .tl h => h
-| _ :: sch', nm, c, hneq, .tl h, .hd => .hd
-| _ :: sch', nm, c, hneq, .tl h, .tl h' =>
+| _ :: _, _, _, _, .hd, .tl h => h
+| _ :: _, _, _, _, .tl _, .hd => .hd
+| _ :: _, _, c, hneq, .tl h, .tl h' =>
   .tl $ hasColOfRemoveName c hneq h h'
 
 @[reducible]
@@ -426,8 +426,8 @@ def Schema.retypeColumn {η : Type u_η} [DecidableEq η]
 theorem Schema.retypeColumn_preserves_names :
   ∀ (s : @Schema η) {nm : η} (h : s.HasName nm) (τ : Type _),
   Schema.names (s.retypeColumn h τ) = Schema.names s
-| (.(nm), _) :: ss, nm, HasName.hd, τ => rfl
-| s :: ss, nm, HasName.tl h, τ =>
+| _ :: _, _, HasName.hd, _ => rfl
+| s :: ss, _, HasName.tl h, τ =>
   congrArg (s.1 :: ·) (retypeColumn_preserves_names ss h τ)
 
 @[reducible]
@@ -435,10 +435,10 @@ def Schema.hasRetypedName {τ : Type u} :
   ∀ {retNm nm : η} {sch : @Schema η} {hretNm : sch.HasName retNm},
   sch.HasName nm →
   (retypeColumn sch hretNm τ).HasName nm
-| _, _, (_, _) :: hs, .hd, .hd => .hd
-| _, _, (_, _) :: hs, .hd, .tl h => .tl h
-| _, _, (_, _) :: hs, .tl h, .hd => .hd
-| _, _, (_, _) :: hs, .tl h, .tl h' => .tl $ hasRetypedName h'
+| _, _, (_, _) :: _, .hd, .hd => .hd
+| _, _, (_, _) :: _, .hd, .tl h => .tl h
+| _, _, (_, _) :: _, .tl _, .hd => .hd
+| _, _, (_, _) :: _, .tl _, .tl h' => .tl $ hasRetypedName h'
 
 @[reducible]
 def Schema.hasRetypedCol {τ₁ τ₂} : ∀ {sch : @Schema η}
@@ -478,8 +478,7 @@ def Schema.hasNameOfRetypedHasName :
   | tl h =>
     exact .tl (hasNameOfRetypedHasName h)
 
-@[reducible]
-def Schema.hasNameOfRetypedHasName_hasRetypedName :
+theorem Schema.hasNameOfRetypedHasName_hasRetypedName :
   ∀ {sch : @Schema η}
     {nm nm'}
     {τ}
@@ -501,9 +500,9 @@ def Schema.retypedHasOtherCol :
     c' ≠ c →
     sch.HasCol (c, τ) →
     Schema.HasCol (c, τ) (retypeColumn sch hn' τ')
-| _, c, τ, c', .hd, hneq, .tl h => .tl h
-| _, c, τ, c', .tl hn', hneq, .tl hc => .tl (retypedHasOtherCol hn' hneq hc)
-| _, c, τ, c', .tl hn', hneq, .hd => .hd
+| _, _, _, _, .hd, _, .tl h => .tl h
+| _, _, _, _, .tl hn', hneq, .tl hc => .tl (retypedHasOtherCol hn' hneq hc)
+| _, _, _, _, .tl _, _, .hd => .hd
 
 -- Could use `{xs : List τ // xs.length = n}` instead of `List τ` if needed
 @[reducible]
@@ -542,19 +541,19 @@ def Schema.renameColumns {η : Type u_η} [DecidableEq η]
 @[reducible]
 def Schema.hasColOfNotMemRenameColumnCN :
   ∀ {sch : @Schema η} {nm} {c : η}
-    (hc : sch.HasCol (c, τ))
+    (_ : sch.HasCol (c, τ))
     (hnm : sch.HasName nm)
-    (hneq : c ≠ nm),
+    (_ : c ≠ nm),
     HasCol (c, τ) (renameColumnCN sch ⟨(nm, nm'), hnm⟩)
-| (_, _) :: _, nm, c, .tl hc, .hd, hneq => .tl hc
-| (_, _) :: _, nm, c, .hd, .tl hn, hneq => .hd
-| (_, _) :: _, nm, c, .tl hc, .tl hn, hneq =>
+| (_, _) :: _, nm, _, .tl hc, .hd, _ => .tl hc
+| (_, _) :: _, _, c, .hd, .tl _, _ => .hd
+| (_, _) :: _, _, _, .tl hc, .tl hn, hneq =>
   .tl $ hasColOfNotMemRenameColumnCN hc hn hneq
 
 @[reducible]
 def Schema.hasColOfNotMemRenameColumns {sch : @Schema η} {c : η}  :
   ∀ (ccs : ActionList Schema.renameColumnCN sch)
-    (hc : sch.HasCol (c, τ)),
+    (_ : sch.HasCol (c, τ)),
     (∀ {sch' : @Schema η} c' (hc : sch'.HasName c),
       NotT (ActionList.MemT ⟨(c, c'), hc⟩ ccs)) →
     Schema.HasCol (c, τ) (sch.renameColumns ccs)
@@ -571,12 +570,12 @@ omit dec_η in
 theorem Schema.removeName_sublist :
   ∀ (s : @Schema η) (c : η) (hc : HasName c s), List.Sublist (s.removeName hc) s
 | _, _, HasName.hd => List.Sublist.cons _ (List.sublist_self _)
-| _, _, HasName.tl h => List.Sublist.cons₂ _ (removeName_sublist _ _ h)
+| _, _, HasName.tl h => List.Sublist.cons_cons _ (removeName_sublist _ _ h)
 
 theorem Schema.removeNames_sublist :
   ∀ (s : @Schema η) (cs : ActionList Schema.removeCertifiedName s),
     List.Sublist (s.removeNames cs) s
-| s, ActionList.nil => List.sublist_self _
+| _, ActionList.nil => List.sublist_self _
 | s, ActionList.cons c cs =>
   have ih := removeNames_sublist (s.removeName c.2) cs
   List.Sublist.trans ih (Schema.removeName_sublist s c.1 c.2)
@@ -584,8 +583,8 @@ theorem Schema.removeNames_sublist :
 theorem Schema.lookup_fst_eq_nm :
   ∀ (sch : @Schema η) (c : CertifiedName sch),
     (Schema.lookup sch c).fst = c.val
-| s :: ss, ⟨_, HasName.hd⟩ => rfl
-| s :: ss, ⟨c, HasName.tl h⟩ => lookup_fst_eq_nm ss ⟨c, h⟩
+| _ :: _, ⟨_, HasName.hd⟩ => rfl
+| _ :: ss, ⟨c, HasName.tl h⟩ => lookup_fst_eq_nm ss ⟨c, h⟩
 
 @[reducible]
 def Schema.schemaHasLookup : (schema : @Schema η) → (c : CertifiedName schema)
@@ -642,7 +641,7 @@ def Schema.removeHeaderHasCol' : ∀ {sch : @Schema η} {c τ c' τ'},
   (∀ heq : (c, τ) = (c', τ'), h ≠ heq ▸ h') →
   HasCol (c, τ) (sch.removeHeader h')
 | _, _, _, _, _, .tl _, .hd, _ => .hd
-| s :: ss, c, τ, c', τ', .tl h', .tl h, hneq =>
+| _ :: ss, _, _, _, _, .tl h', .tl h, hneq =>
   .tl <| removeHeaderHasCol' h' h (fun hneg heq =>
     (heq ▸ hneq hneg)
       (Eq.cast_distrib_fun (τ := (Schema.HasCol · ss))
@@ -655,7 +654,7 @@ def Schema.removeHeaderHasCol' : ∀ {sch : @Schema η} {c τ c' τ'},
 @[reducible]
 def Schema.removeTypedNamesHasCol {sch : @Schema η} {c τ} :
   ∀ (cs : ActionList (Schema.removeTypedName τ) sch)
-    (hc : sch.HasCol (c, τ)),
+    (_ : sch.HasCol (c, τ)),
     (∀ {sch' : @Schema η} (hc : sch'.HasCol (c, τ)),
       NotT (ActionList.MemT ⟨c, hc⟩ cs)) →
     (sch.removeTypedNames cs).HasCol (c, τ)
@@ -664,16 +663,14 @@ def Schema.removeTypedNamesHasCol {sch : @Schema η} {c τ} :
   unfold removeTypedNames
   unfold removeTypedName
   simp only
-  apply Schema.removeTypedNamesHasCol (sch := sch.removeHeader hnm) cs
-  case hc =>
-    apply removeHeaderHasCol _ _ hc
+  refine Schema.removeTypedNamesHasCol (sch := sch.removeHeader hnm) cs ?_ ?_
+  · apply removeHeaderHasCol _ _ hc
     intro hneg
     cases hneg
     apply Empty.elim
     apply hnmem hnm
     exact .head _
-  case a =>
-    intro sch' hc' hneg
+  · intro sch' hc' hneg
     apply hnmem hc'
     apply ActionList.MemT.tail
     exact hneg

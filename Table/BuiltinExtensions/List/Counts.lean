@@ -16,7 +16,7 @@ def List.counts {α} [DecidableEq α] (xs : List α) : List (α × Nat) :=
   xs.foldl (λ acc v => incrCounts acc v) []
 
 theorem List.map_fst_incrCounts_eq_map_fst [DecidableEq α] (x : α) :
-  ∀ (as : List (α × Nat)) (h : x ∈ map Prod.fst as),
+  ∀ (as : List (α × Nat)) (_ : x ∈ map Prod.fst as),
   map Prod.fst (incrCounts as x) = map Prod.fst as
 | (.(x), _) :: as, List.Mem.head _ => by simp only [map, incrCounts, ite_true]
 | a :: as, List.Mem.tail _ h' =>
@@ -28,7 +28,7 @@ theorem List.map_fst_incrCounts_eq_map_fst [DecidableEq α] (x : α) :
       exact congrArg _ ih
 
 theorem List.map_fst_incrCounts_eq_cons_fst [DecidableEq α] (x : α) :
-  ∀ (as : List (α × Nat)) (h : x ∉ map Prod.fst as),
+  ∀ (as : List (α × Nat)) (_ : x ∉ map Prod.fst as),
   map Prod.fst (incrCounts as x) = map Prod.fst as ++ [x] := by
   intros as h
   induction as with
@@ -117,17 +117,17 @@ theorem List.length_counts_aux [DecidableEq α]
       simp only [incrCounts]
       cases Decidable.em (a.1 = x) with
       | inl htrue =>
-        simp only [htrue, ite_true, incrCounts, map]
-        rw [if_pos]
+        simp only [htrue, ite_true, map]
+        rw [ite_eq_left]
         . apply ih
         . exact List.Mem.head _
       | inr hfalse =>
-        simp only [hfalse, ite_false, incrCounts, map]
+        simp only [hfalse, ite_false, map]
         rw [ih]
         cases Decidable.em (x ∈ map Prod.fst as) with
         | inl hin =>
           have : x ∈ a.1 :: map Prod.fst as := List.Mem.tail _ hin
-          simp only [this, ite_true, map, uniqueAux]
+          simp only [this, ite_true, map]
           apply congrArg
           apply congrArg
           apply congrArg

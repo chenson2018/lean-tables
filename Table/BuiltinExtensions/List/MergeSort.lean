@@ -25,15 +25,15 @@ theorem List.split_length_fst {α} :
     ∀ (xs : List α), xs.length ≤ 1 ∨ (split xs).fst.length < xs.length
 | [] => .inl (Nat.zero_le _)
 | [x] => .inl Nat.le.refl
-| [x, y] => .inr (Nat.lt.base _)
-| [x, y, z] => .inr (Nat.lt.base _)
+| [x, y] => .inr (Nat.lt_add_one _)
+| [x, y, z] => .inr (Nat.lt_add_one _)
 | x₁ :: x₂ :: x :: x' :: xs =>
   have ih := split_length_fst (x :: x' :: xs);
   by simp only [split, length]
      apply Or.intro_right
      apply Nat.succ_lt_succ
-     simp only [length, Nat.add] at ih
-     apply Nat.lt.step
+     simp only [length] at ih
+     apply Nat.lt_succ_of_lt
      cases ih with
      | inl _ => contradiction
      | inr h => apply h
@@ -41,15 +41,15 @@ theorem List.split_length_fst {α} :
 theorem List.split_length_snd {α} :
     ∀ (xs : List α), xs = [] ∨ (split xs).snd.length < xs.length
 | [] => .inl rfl
-| [x] => .inr (Nat.lt.base _)
-| [x, y] => .inr (Nat.lt.base _)
+| [x] => .inr (Nat.lt_add_one _)
+| [x, y] => .inr (Nat.lt_add_one _)
 | x₁ :: x₂ :: x :: xs =>
   have ih := split_length_snd (x :: xs);
   by simp only [split, length]
      apply Or.intro_right
      apply Nat.succ_lt_succ
      simp at ih
-     apply Nat.lt.step
+     apply Nat.lt_succ_of_lt
      apply ih
 
 theorem List.split_length_snd' {α} :
@@ -71,16 +71,16 @@ def List.mergeWith {α} : (α → α → Ordering) → List α × List α → Li
             (x :: xs).length + (y :: ys).length :=
     by simp only [length]
        rw [Nat.add_comm]
-       apply Nat.lt.base
+       apply Nat.lt_add_one
   have h2 : (y :: ys).length + xs.length <
             (x :: xs).length + (y :: ys).length :=
     by simp only [length]
        rw [Nat.add_comm (length xs + 1)]
-       apply Nat.lt.base
+       apply Nat.lt_add_one
   match cmp x y with
   | Ordering.gt => y :: mergeWith cmp (ys, x :: xs)
   | _ => x :: mergeWith cmp (y :: ys, xs)
-termination_by cmp prd => prd.fst.length + prd.snd.length
+termination_by _ prd => prd.fst.length + prd.snd.length
 
 def List.mergeSortWith {α} : (α → α → Ordering) → List α → List α
 | _, [] => []
@@ -88,34 +88,34 @@ def List.mergeSortWith {α} : (α → α → Ordering) → List α → List α
 | cmp, x₁ :: x₂ :: xs =>
   have _ : (split (x₁::x₂::xs)).fst.length < (x₁::x₂::xs).length :=
     match xs with
-    | [] => Nat.lt.base _
-    | [xs] => Nat.lt.base _
+    | [] => Nat.lt_add_one _
+    | [xs] => Nat.lt_add_one _
     | y :: y' :: ys =>
       match split_length_fst (y :: y' :: ys) with
       | Or.inl _ => by contradiction
       | Or.inr h =>
         by simp only [length] at *
-           apply Nat.lt.step
+           apply Nat.lt_succ_of_lt
            apply Nat.succ_lt_succ
            exact h
 
    have _ : (split (x₁::x₂::xs)).snd.length < (x₁::x₂::xs).length :=
     match xs with
-    | [] => Nat.lt.base _
-    | [xs] => Nat.lt.step (Nat.lt.base _)
+    | [] => Nat.lt_add_one _
+    | [xs] => Nat.lt_succ_of_lt (Nat.lt_add_one _)
     | y :: y' :: ys =>
       match split_length_snd (y :: y' :: ys) with
       | Or.inl _ => by contradiction
       | Or.inr h =>
         by simp only [length] at *
-           apply Nat.lt.step
+           apply Nat.lt_succ_of_lt
            apply Nat.succ_lt_succ
            exact h
 
   let xs_split := split (x₁ :: x₂ :: xs)
   mergeWith cmp (mergeSortWith cmp (xs_split.fst),
                   mergeSortWith cmp (xs_split.snd))
-termination_by cmp xs => xs.length
+termination_by _ xs => xs.length
 
 theorem List.length_mergeWith : ∀ (cmp : α → α → Ordering)
                                    (xs ys : List α),
@@ -181,7 +181,7 @@ theorem List.length_mergeSortWith : ∀ (cmp : α → α → Ordering) (xs : Lis
   have ih₁ := length_mergeSortWith cmp (x :: (split xs).1)
   have ih₂ := length_mergeSortWith cmp (y :: (split xs).2)
   -- TODO: we shouldn't need to do a "step" of length_split again here
-  by simp only [mergeSortWith, mergeWith, split, length_mergeWith, length]
+  by simp only [mergeSortWith, split, length_mergeWith, length]
      rw [ih₁, ih₂]
      simp only [length]
      rw [Nat.add_assoc (length (split xs).1),
@@ -191,4 +191,4 @@ theorem List.length_mergeSortWith : ∀ (cmp : α → α → Ordering) (xs : Lis
          Nat.add_assoc (length xs)]
      apply congrArg (λ x => x + (1 + 1))
      apply length_split
-termination_by cmp xs => xs.length
+termination_by _ xs => xs.length

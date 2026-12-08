@@ -14,7 +14,7 @@ namespace Table
 @[reducible]
 def schema {η : Type u_η} [DecidableEq η]
            {sch : @Schema η}
-           (t : Table sch) : @Schema η := sch
+           (_ : Table sch) : @Schema η := sch
 
 variable {η : Type u_η} [dec_η : DecidableEq η] {schema : @Schema η}
 
@@ -82,9 +82,9 @@ theorem nrows_eq_List_length (t : Table schema) :
   Schema.length_eq_List_length ▸ rfl
 
 @[reducible]
-def ncols (t : Table schema) : Nat := Schema.length schema
+def ncols (_ : Table schema) : Nat := Schema.length schema
 
-def header (t : Table schema) : List η := Schema.names schema
+def header (_ : Table schema) : List η := Schema.names schema
 
 -- # Access Subcomponents
 def getRow (t : Table schema) (n : Nat) (h : n < nrows t := by decide)
@@ -96,7 +96,7 @@ def getRow (t : Table schema) (n : Nat) (h : n < nrows t := by decide)
   | r :: _, 0 => r
   | r :: rs, Nat.succ n =>
     getRow {rows := rs} n (Nat.lt_of_succ_lt_succ (by
-      simp only [nrows, htr, List.length] at h
+      simp only [nrows, htr] at h
       exact h
     ))
 
@@ -330,7 +330,7 @@ def update {schema₁ : @Schema η}
     | _, [], r, Row.nil, 0 => r
     | _, [], r, Row.nil, _ + 1 => r
     | _, _ :: _, r, _, 0 => r
-    | schema, ⟨(nm, τ), hsch⟩ :: subsch', r, Row.cons c rest, n + 1 =>
+    | schema, ⟨(_, _), hsch⟩ :: subsch', r, Row.cons c rest, n + 1 =>
       updateCellsFueled (r.retypeCellByName hsch c) (Row.retypedSubschemaPres rest) n
 
     let rec updateCells
@@ -511,7 +511,7 @@ def renameColumns (t : Table schema)
 def find {schema : @Schema η}
          (subschema : EqSubschema schema) :
     (t : Table schema) → Row (subschema.toSchema) → Option (Fin (nrows t))
-| {rows := []}, r => none
+| {rows := []}, _ => none
 | {rows := r :: rs}, r' =>
   if Row.isSubRow r' r
   then some ⟨0, Nat.zero_lt_succ (Schema.length rs)⟩
@@ -569,7 +569,7 @@ def Schema.hasColOfMemPivotCol
     (hmem : List.MemT (some lblEntry) (getColumn2 t lblCol hc)) →
     Schema.HasCol (lblEntry, τ) $
     (getColumn2 t lblCol hc).somes.unique.map (λ x => (x, τ)) :=
-  λ hc hmem =>
+  λ _ hmem =>
     let hmemT :=
       hmem |> List.memT_somes_of_memT
            |> List.memT_unique_of_memT

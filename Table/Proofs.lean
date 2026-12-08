@@ -18,7 +18,7 @@ theorem emptyTable_spec2 : @nrows η dec_η _ emptyTable = 0 := rfl
 -- We omit the precondition because it is enforced by the type system
 theorem addRows_spec1 :
   ∀ (t : Table sch) (rs : List (Row sch)), schema (addRows t rs) = schema t :=
-λ t rs => rfl
+λ _ _ => rfl
 
 theorem addRows_spec2 :
   ∀ (t : Table sch) (rs : List (Row sch)),
@@ -54,7 +54,7 @@ theorem addColumn_spec2 :
     (h' : sch.HasName c'),
       (schema t).lookup ⟨c', h'⟩ =
       (schema (addColumn t c vs)).lookup ⟨c', Schema.hasNameOfAppend h'⟩ :=
-λ t c vs c' h' => Schema.lookup_eq_lookup_append _ _ _ _
+λ _ _ _ _ _ => Schema.lookup_eq_lookup_append _ _ _ _
 
 def Schema.hasAppendedHeadName (sch : @Schema η) (c : η) :
     Schema.HasName c (Schema.append sch [(c, τ)]) :=
@@ -89,7 +89,7 @@ theorem buildColumn_spec3 :
     (h' : sch.HasName c'),
       (schema t).lookup ⟨c', h'⟩ =
       (schema (buildColumn t c f)).lookup ⟨c', Schema.hasNameOfAppend h'⟩ :=
-λ t c vs c' h' => Schema.lookup_eq_lookup_append _ _ _ _
+λ _ _ _ _ _ => Schema.lookup_eq_lookup_append _ _ _ _
 
 def buildColumn_spec4 {τ : Type u} [DecidableEq τ] :
   ∀ (t : Table sch) (c : η) (f : Row sch → Option τ),
@@ -140,11 +140,11 @@ by intros sch₁ sch₂ t₁ t₂ h
 theorem values_spec1 :
   ∀ (rs : List (Row sch)),
     (h : rs ≠ []) → schema (values rs) = Row.schema (rs.head h) :=
-λ rs h => rfl
+λ _ _ => rfl
 
 theorem values_spec2 :
   ∀ (rs : List (Row sch)), nrows (values rs) = rs.length :=
-λ rs => Schema.length_eq_List_length ▸ rfl
+λ _ => Schema.length_eq_List_length ▸ rfl
 
 -- `crossJoin`
 
@@ -344,7 +344,7 @@ theorem getColumn2_spec2 :
 theorem selectRows1_spec1 :
   ∀ (t : Table sch) (ns : List (Fin (nrows t))),
     schema (selectRows1 t ns) = schema t :=
-λ t ns => rfl
+λ _ _ => rfl
 
 theorem selectRows1_spec2 :
   ∀ (t : Table sch) (ns : List (Fin (nrows t))),
@@ -358,7 +358,7 @@ theorem selectRows1_spec2 :
 theorem selectRows2_spec1 :
   ∀ (t : Table sch) (bs : List Bool),
     schema (selectRows2 t bs) = schema t :=
-λ t bs => rfl
+λ _ _ => rfl
 
 theorem selectRows2_spec2 :
   ∀ (t : Table sch) (bs : List Bool),
@@ -388,7 +388,7 @@ theorem ncols_eq_header_length :
   apply List.length_map
 
 theorem selectColumns1_spec2 :
-  ∀ (hs : Schema.Unique sch) (t : Table sch) (bs : List Bool)
+  ∀ (_ : Schema.Unique sch) (t : Table sch) (bs : List Bool)
     (h : bs.length = ncols t) (i : Nat) (hlt : i < ncols t),
   (header t).get ⟨i, ncols_eq_header_length t ▸ hlt⟩
     ∈ header (selectColumns1 t bs)
@@ -463,13 +463,13 @@ theorem selectColumns3_spec1 :
   ∀ (t : Table sch) (cs : List (CertifiedHeader sch)),
     header (selectColumns3 t cs) = cs.map (Prod.fst ∘ Sigma.fst) :=
 by intros t cs
-   simp only [header, selectColumns3, Schema.names]
+   simp only [header, Schema.names]
    induction cs with
-   | nil => simp only [Schema.pick, List.map]
+   | nil => simp only [List.map]
    | cons c cs ih =>
-     simp only [Schema.pick, List.map, List.cons.injEq]
+     simp only [List.map, List.cons.injEq]
      apply And.intro
-     . simp only [Function.comp, Schema.lookup_fst_eq_nm, CertifiedName.val]
+     . simp only [Function.comp]
      . exact ih
 
 theorem selectColumns3_spec2 :
@@ -509,7 +509,7 @@ by intros t z h
      | ofNat n => contradiction
      | negSucc n => contradiction
    simp only [ite_false, h_not_neg]
-   simp only [List.take, nrows, Schema.length_eq_List_length]
+   simp only [nrows, Schema.length_eq_List_length]
    rw [List.length_take_of_lt]
    . exact Int.toNat_of_nonneg h
    . unfold nrows at prop
@@ -533,7 +533,7 @@ theorem head_spec3 : ∀ (t : Table sch) (z : {z : Int // z.natAbs < nrows t}),
 
 theorem distinct_spec : ∀ (t : Table sch) [DecidableEq $ Row sch],
   schema (distinct t) = schema t :=
-λ t => rfl
+λ _ => rfl
 
 -- `dropColumn`
 
@@ -550,21 +550,20 @@ theorem dropColumn_spec2 : ∀ (t : Table sch) (c : η) (hc : sch.HasName c),
 
 -- If our schema is unique, we can meet the full B2T2 spec:
 theorem dropColumn_spec2_unique :
-  ∀ (hsch : sch.Unique) (t : Table sch) (c : η) (hc : sch.HasName c),
+  ∀ (_ : sch.Unique) (t : Table sch) (c : η) (hc : sch.HasName c),
   header (dropColumn t c hc) = List.removeAllEq (header t) [c] := by
   intro hsch t c hc
   simp only [List.removeAllEq, header]
   unfold Schema.Unique at hsch
   induction hc with
   | @hd nm s' τ =>
-    simp only [Schema.names, List.map, List.filter, List.elem]
+    simp only [Schema.names, List.map, List.filter]
     cases hsch with | cons hnmem hu =>
     simp only at hnmem
     have : (decide (nm ∉ [nm])) = false :=
-      by simp only [decide_not, List.mem_singleton, decide_true,
-                    decide_false, not]
+      by simp only [decide_not, List.mem_singleton, decide_true, not]
     rw [this]
-    simp only [Schema.names, List.map]
+    simp only
     have : List.filter (λ x => x ∉ [nm]) (List.map Prod.fst s')
             = List.removeAllEq (List.map Prod.fst s') [nm] := rfl
     rw [this, List.removeAllEq_singleton_nonelem_eq _ _ hnmem]
@@ -604,7 +603,7 @@ theorem dropColumns_spec1 :
 theorem dropColumns_spec2 :
   ∀ (t : Table sch) (cs : ActionList Schema.removeCertifiedName sch),
   header (dropColumns t cs) = Schema.names (sch.removeNames cs) :=
-λ t cs => rfl
+λ _ _ => rfl
 
 theorem dropColumns_spec3 :
   ∀ (t : Table sch) (cs : ActionList Schema.removeCertifiedName sch),
@@ -616,7 +615,7 @@ theorem dropColumns_spec3 :
 -- Spec 1 is enforced by types
 theorem tfilter_spec2 : ∀ (t : Table sch) (f : Row sch → Bool),
   schema (tfilter t f) = schema t :=
-λ t f => rfl
+λ _ _ => rfl
 
 -- `tsort`
 
@@ -636,7 +635,7 @@ theorem tsort_spec2 : ∀ {τ : Type u} [LE τ] [DecidableLE τ]
                         (c : η)
                         (hc : sch.HasCol (c, τ)),
   schema (tsort t c b hc) = schema t :=
-λ t c b hc => rfl
+λ _ _ _ _ => rfl
 
 -- `sortByColumns`
 
@@ -659,7 +658,7 @@ theorem sortByColumns_spec2 :
   ∀ (t : Table sch)
     (hs : List ((h : Header) × sch.HasCol h × (_ : LE h.2) × DecidableLE h.2)),
     schema (sortByColumns t hs) = schema t :=
-λ t hs => rfl
+λ _ _ => rfl
 
 -- `orderBy`
 
@@ -684,7 +683,7 @@ theorem count_spec1 :
   ∀ {τ} [DecidableEq τ]
     (t : Table sch) (c : η) (hc : sch.HasCol (c, τ)),
     header (count t c hc) = ["value", "count"] :=
-λ t c hc => rfl
+λ _ _ _ => rfl
 
 -- This can't yet be in tactic mode because the `induction` tactic doesn't
 -- support `(nm, τ)` as an index
@@ -693,9 +692,9 @@ theorem count_spec2 :
     (t : Table sch) (c : η) (hc : sch.HasCol (c, τ)),
   (schema (count t c hc)).lookupType ⟨"value", Schema.HasName.hd⟩ =
   sch.lookupType ⟨c, Schema.colImpliesName hc⟩
-| _ :: _, _, _, t, _, Schema.HasCol.hd => rfl
+| _ :: _, _, _, _, _, Schema.HasCol.hd => rfl
   -- As with prior proofs, the table in the IH doesn't matter
-| _ :: _, τ, _, t, nm, Schema.HasCol.tl h => count_spec2 (Table.mk []) nm h
+| _ :: _, _, _, _, nm, Schema.HasCol.tl h => count_spec2 (Table.mk []) nm h
 
 theorem count_spec3 {τ} [DecidableEq τ] :
   ∀ (t : Table sch) (c : η) (hc : sch.HasCol (c, τ)),
@@ -706,7 +705,7 @@ theorem count_spec3 {τ} [DecidableEq τ] :
 theorem length_count_pairsToRow : ∀ (xs : List (Option τ × Nat)),
   List.length (count.pairsToRow xs) = xs.length
 | [] => rfl
-| x :: xs => congrArg (·+1) (length_count_pairsToRow xs)
+| _ :: xs => congrArg (·+1) (length_count_pairsToRow xs)
 
 theorem count_spec4 {τ} [DecidableEq τ] :
   ∀ (t : Table sch) (c : η) (hc : sch.HasCol (c, τ)),
@@ -752,7 +751,7 @@ theorem bin_spec3 [ToString η] :
 theorem pivotTable_spec2 :
   ∀ (t : Table sch)
     (cs : List $ CertifiedHeader sch)
-    [inst : DecidableEq (Row (Schema.fromCHeaders cs))]
+    [DecidableEq (Row (Schema.fromCHeaders cs))]
     (aggs : List ((c' : Header) ×
                   (c : CertifiedHeader sch) ×
                   (List (Option c.fst.snd) → Option c'.snd))),
@@ -773,12 +772,12 @@ theorem pivotTable_spec3_aux :
     ⟨cn.fst, Schema.hasNameOfAppend cn.snd⟩ =
   Schema.lookup sch ⟨cn.fst, Schema.hasNameOfFromCHeaders cn.snd⟩
 | ⟨(.(nm), τ), _⟩ :: cs, aggs, ⟨nm, .hd⟩ => by
-  simp only [Schema.fromCHeaders, List.map, List.append, Schema.hasNameOfAppend]
+  simp only [Schema.fromCHeaders, Schema.hasNameOfAppend]
   rw [Schema.lookup_eq_1,
       Schema.hasNameOfFromCHeaders_eq_1,
       Schema.lookup_of_colImpliesName]
 | ⟨_, _⟩ :: cs, aggs, ⟨nm, .tl _⟩ => by
-  simp only [Schema.fromCHeaders, List.map, List.append, Schema.hasNameOfAppend]
+  simp only [Schema.fromCHeaders, Schema.hasNameOfAppend]
   rw [Schema.lookup_eq_2,
       Schema.hasNameOfFromCHeaders_eq_2]
   apply pivotTable_spec3_aux cs aggs ⟨nm, _⟩
@@ -786,7 +785,7 @@ theorem pivotTable_spec3_aux :
 theorem pivotTable_spec3 :
   ∀ (t : Table sch)
     (cs : List $ CertifiedHeader sch)
-    [inst : DecidableEq (Row (Schema.fromCHeaders cs))]
+    [DecidableEq (Row (Schema.fromCHeaders cs))]
     (aggs : List ((c' : Header) ×
                   (c : CertifiedHeader sch) ×
                   (List (Option c.fst.snd) → Option c'.snd)))
@@ -794,7 +793,7 @@ theorem pivotTable_spec3 :
     (schema $ pivotTable t cs aggs).lookup
       ⟨cn.1, Schema.hasNameOfAppend cn.2⟩ =
     (schema t).lookup ⟨cn.1, Schema.hasNameOfFromCHeaders cn.2⟩ :=
-λ t cs aggs => pivotTable_spec3_aux cs
+λ _ cs _ => pivotTable_spec3_aux cs
 
 -- Spec 4 is enforced by types
 
@@ -843,7 +842,7 @@ theorem completeCases_spec {τ : Type u} :
 -- `dropna`
 
 theorem dropna_spec : ∀ (t : Table sch), schema (dropna t) = schema t :=
-λ t => rfl
+λ _ => rfl
 
 -- `fillna`
 
@@ -916,7 +915,7 @@ def pivotLonger_spec4 {τ : Type u_η} :
 theorem pivotWider_spec1 :
   ∀ (t : Table sch) (c1 c2 : η) (hc1 : sch.HasCol (c1, η))
     (hc2 : (sch.removeHeader hc1).HasCol (c2, τ))
-    [inst : DecidableEq $ Row (sch.removeNames
+    [DecidableEq $ Row (sch.removeNames
       (ActionList.cons (Schema.cNameOfCHead ⟨(c1, η), hc1⟩)
       (ActionList.cons (Schema.cNameOfCHead ⟨(c2, τ), hc2⟩) ActionList.nil)))],
   header (pivotWider t c1 c2 hc1 hc2) =
@@ -936,10 +935,10 @@ theorem pivotWider_spec1 :
 def pivotWider_spec2 {τ τ'} :
   ∀ (t : Table sch) (c1 c2 : η) (hc1 : sch.HasCol (c1, η))
     (hc2 : (sch.removeHeader hc1).HasCol (c2, τ))
-    [inst : DecidableEq $ Row (sch.removeNames
+    [DecidableEq $ Row (sch.removeNames
       (ActionList.cons (Schema.cNameOfCHead ⟨(c1, η), hc1⟩)
       (ActionList.cons (Schema.cNameOfCHead ⟨(c2, τ), hc2⟩) ActionList.nil)))],
-  ∀ (c : η) (hc : sch.HasCol (c, τ')),
+  ∀ (c : η) (_ : sch.HasCol (c, τ')),
     NotT (List.MemT c [c1, c2]) →
     Schema.HasCol (c, τ') (schema (pivotWider t c1 c2 hc1 hc2)) := by
   intro t c1 c2 hc1 hc2 inst c hc hnmem
@@ -961,7 +960,7 @@ def pivotWider_spec2 {τ τ'} :
 def pivotWider_spec3 {τ} :
   ∀ (t : Table sch) (c1 c2 : η) (hc1 : sch.HasCol (c1, η))
     (hc2 : (sch.removeHeader hc1).HasCol (c2, τ))
-    [inst : DecidableEq $ Row (sch.removeNames
+    [DecidableEq $ Row (sch.removeNames
       (ActionList.cons (Schema.cNameOfCHead ⟨(c1, η), hc1⟩)
       (ActionList.cons (Schema.cNameOfCHead ⟨(c2, τ), hc2⟩) ActionList.nil)))],
   List.MemT (some c) (getColumn2 t c1 hc1) →
@@ -981,7 +980,7 @@ theorem flatten_spec1 :
   ∀ (t : Table sch) (cs : ActionList Schema.flattenList sch),
   header (flatten t cs) = header t := by
   intros t cs
-  simp only [flatten, header, Schema.names]
+  simp only [header, Schema.names]
   induction cs with
   | nil => rfl
   | cons c cs ih =>
@@ -1009,11 +1008,11 @@ def flatten_spec2 {sch' : @Schema η} {nm τ pf} :
 -- `transformColumn`
 
 theorem transformColumn_spec1 {τ₁ τ₂} :
-  ∀ (t : Table sch)
+  ∀ (_ : Table sch)
     (c : (c : η) × sch.HasCol (c, τ₁))
-    (f : Option τ₁ → Option τ₂),
+    (_ : Option τ₁ → Option τ₂),
   sch.lookupType ⟨c.1, Schema.colImpliesName c.2⟩ = τ₁ :=
-λ t c f => Eq.trans (Schema.lookupType_eq_snd_lookup sch
+λ _ c _ => Eq.trans (Schema.lookupType_eq_snd_lookup sch
                         ⟨c.1, Schema.colImpliesName c.2⟩)
                     (Eq.subst (motive := λ a => a.snd = τ₁)
                         (Eq.symm $ Schema.lookup_of_colImpliesName sch c.2)
@@ -1025,7 +1024,7 @@ theorem transformColumn_spec2 {τ₁ τ₂} :
     (f : Option τ₁ → Option τ₂)
     (hc : sch.HasCol (c, τ₁)),
   header (transformColumn t c f hc) = header t :=
-λ t c f hc => sch.retypeColumn_preserves_names _ _
+λ _ _ _ _ => sch.retypeColumn_preserves_names _ _
 
 -- Closest approximation given uniqueness issues
 -- The first bullet point in the written spec is ensured by the type
@@ -1037,8 +1036,8 @@ theorem transformColumn_spec3 : ∀ {sch} {τ₁ τ₂}
   (schema $ transformColumn t c f hc).removeHeader
     (Schema.hasRetypedCol ⟨c, hc⟩)
   = sch.removeHeader hc
-| _, _, _, t, _, f, .hd => rfl
-| _, _, _, t, nm, f, .tl htl =>
+| _, _, _, _, _, _, .hd => rfl
+| _, _, _, _, nm, f, .tl htl =>
   have ih := transformColumn_spec3 (Table.mk []) nm f htl
   congrArg _ ih
 
@@ -1121,7 +1120,7 @@ theorem groupByRetentive_spec4 [inst : DecidableEq τ] :
   intros t c hc
   simp only [groupByRetentive, groupBy, getColumn2]
   rw [List.map_map]
-  simp only [Function.comp, getValue]
+  simp only [getValue]
   conv =>
     rhs
     lhs
@@ -1201,7 +1200,7 @@ theorem groupBySubtractive_spec4 [inst : DecidableEq τ] :
   intros t c hc
   simp only [groupBySubtractive, groupBy, getColumn2]
   rw [List.map_map]
-  simp only [Function.comp, getValue]
+  simp only [getValue]
   conv =>
     rhs
     lhs
@@ -1267,7 +1266,7 @@ theorem update_spec2 :
   ∀ (subsch : RetypedSubschema sch) (t : Table sch)
     (f : Row sch → Row subsch.toSchema),
   header (update subsch t f) = header t :=
-λ subsch t f =>
+λ subsch _ _ =>
     Schema.retypedFromSubschema_preserves_names sch subsch
 
 -- The first half of `update` spec 3 does not hold because `RetypedSubschema`ta
@@ -1280,7 +1279,7 @@ def update_spec3_part2 {c τ} :
     sch.HasCol (c, τ) →
     (schema (update subsch t f)).HasCol (c, τ) := by
   intro subsch t f hmem hc
-  simp only [schema, update]
+  simp only [schema]
   refine Schema.retypedFromSubschemaHasColOfNotMemT subsch ?_ hc
   . intro _ hhn
     simp only at hhn
@@ -1318,7 +1317,7 @@ theorem select_spec4 {sch' : @Schema η} :
 
 -- Specs 1 through 5 are enforced by types
 theorem groupJoin_spec6
-  {κ} [DecidableEq κ] {ν : Type _} {s₁ s₂ s₃ : @Schema η} :
+  {κ} [DecidableEq κ] {s₁ s₂ s₃ : @Schema η} :
   ∀ (t₁ : Table s₁) (t₂ : Table s₂)
     (getKey₁ : Row s₁ → κ) (getKey₂ : Row s₂ → κ)
     (aggregate : Row s₁ → Table s₂ → Row s₃),

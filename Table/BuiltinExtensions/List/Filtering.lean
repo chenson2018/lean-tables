@@ -39,13 +39,13 @@ by
   induction xs with
   | nil =>
     intro rs
-    simp only [filter, filterTR.loop]
+    simp only [filterTR.loop]
     rw [List.length_reverse]
     simp only [length, Nat.zero_add]
     apply Nat.le.refl
   | cons x xs ih =>
     intro rs
-    simp only [filter, filterTR.loop]
+    simp only [filterTR.loop]
     cases (g x) with
     | true => simp only
               apply Nat.le_trans (ih (x::rs))
@@ -85,7 +85,7 @@ by intros x xs
 theorem List.removeAllEq_singleton_hd_eq [DecidableEq α] :
   ∀ (x: α) (xs : List α), removeAllEq (x :: xs) [x] = removeAllEq xs [x] := by
   intros x xs
-  simp [removeAllEq, filter, elem] -- previous filterAux too
+  simp [removeAllEq, filter] -- previous filterAux too
 
 theorem List.removeAllEq_singleton_hd_neq {α : Type _} [DecidableEq α] :
   ∀ (x : α) (y : α) (xs : List α),
@@ -121,7 +121,7 @@ theorem List.uniqueAux_acc_append_filter {α} [DecidableEq α] :
 | x :: xs, acc =>
   have hterm : length (filter (λ a => !decide (a ∈ acc)) xs)
                 < Nat.succ (length xs) :=
-    Nat.lt_of_le_of_lt (m := length xs) (length_filter_le _ _) (Nat.lt.base _)
+    Nat.lt_of_le_of_lt (m := length xs) (length_filter_le _ _) (Nat.lt_add_one _)
   have hterm' : length xs < (length xs).succ := Nat.le.refl
   have ih₁ := uniqueAux_acc_append_filter xs acc
   have ih₂ := uniqueAux_acc_append_filter xs (x :: acc)
@@ -137,7 +137,7 @@ theorem List.uniqueAux_acc_append_filter {α} [DecidableEq α] :
       -- Case x is not already in the accumulator
       simp only [hout, ite_false, not_false_eq_true, decide_true]
       -- next line previously filterAux
-      simp only [reverse_singleton, singleton_append, unique,
+      simp only [unique,
                  uniqueAux, List.not_mem_nil, ite_false]
       rw [ih₂]
       simp only [reverse_cons, append_assoc, singleton_append]
@@ -145,7 +145,7 @@ theorem List.uniqueAux_acc_append_filter {α} [DecidableEq α] :
       simp only [unique]
       rw [ih₃]
       simp [unique]
-termination_by xs ac => xs.length
+termination_by xs _ => xs.length
 
 theorem List.uniqueAux_acc_append {α} [DecidableEq α] (xs : List α)
   (acc : List α) (h : ∀ x, x ∈ xs → ¬ (x ∈ acc)) :
@@ -201,7 +201,7 @@ def List.memT_unique_of_memT {α} [DecidableEq α]
 | x, y :: xs, .tl .(y) htl =>
   -- TODO: we keep using this...probably make it a separate simp lemma
   have hterm : length (filter (λ a => !decide (a = y)) xs) < length xs + 1 :=
-    Nat.lt_of_le_of_lt (m := length xs) (length_filter_le _ _) (Nat.lt.base _)
+    Nat.lt_of_le_of_lt (m := length xs) (length_filter_le _ _) (Nat.lt_add_one _)
   by
   simp only [unique, uniqueAux, not_mem_nil, ite_false]
   simp only [uniqueAux_acc_append_filter]
@@ -220,7 +220,7 @@ def List.memT_unique_of_memT {α} [DecidableEq α]
       cases hneg <;>
       contradiction
     simp only [hnin, not_false_eq_true, decide_true]
-termination_by x xs hmem => xs.length
+termination_by x xs _ => xs.length
 -- END `groupPairsByKey`
 
 -- BEGIN `leftJoin` spec 4 helpers
@@ -317,7 +317,7 @@ theorem List.unique_eq_unique' [DecidableEq α] : ∀ (xs : List α),
       apply Nat.lt_of_le_of_lt
       apply length_filter_le
       rw [Nat.add_comm]
-      apply Nat.lt.base
+      apply Nat.lt_add_one
     apply unique_eq_unique'
 termination_by xs => xs.length
 
@@ -359,7 +359,7 @@ theorem List.length_uniqueAux_le [DecidableEq α] (xs : List α) :
       apply Nat.le_trans
       apply ih
       rw [Nat.add_assoc, Nat.add_comm 1, ←Nat.add_assoc]
-      apply Nat.le_step
+      apply Nat.le_succ_of_le
       simp
     | inr h =>
       simp only [length, uniqueAux, h, ite_false]

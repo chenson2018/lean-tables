@@ -54,14 +54,14 @@ theorem Schema.length_eq_List_length : @Schema.length = @List.length := by
 @[reducible]
 def Schema.nth {α} : (xs : List α) → (n : Nat) →
                      (n < Schema.length xs) → α
-| x :: xs, 0, h => x
-| x :: xs, Nat.succ n, h => nth xs n (Nat.le_of_succ_le_succ h)
+| x :: _, 0, _ => x
+| _ :: xs, Nat.succ n, h => nth xs n (Nat.le_of_succ_le_succ h)
 
 theorem Schema.nth_eq_get :
   ∀ (xs : List α) (n : Nat) (hn : n < Schema.length xs),
   Schema.nth xs n hn = xs.get ⟨n, Schema.length_eq_List_length ▸ hn⟩
-| x :: xs, 0, h => rfl
-| x :: xs, Nat.succ n, h => nth_eq_get xs n (Nat.le_of_succ_le_succ h)
+| _ :: _, 0, _ => rfl
+| _ :: xs, Nat.succ n, h => nth_eq_get xs n (Nat.le_of_succ_le_succ h)
 
 @[reducible]
 def Schema.nths {α} (xs : List α) (ns : List (Fin $ Schema.length xs))
@@ -84,7 +84,7 @@ theorem Schema.sieve_eq_List_sieve : @Schema.sieve = @List.sieve :=
 funext λ τ => funext λ bs => funext λ xs =>
   let rec pf : ∀ bs xs, sieve bs xs = List.sieve bs xs := λ
     | [], xs => by rw [sieve]; simp only [List.sieve]
-    | _ :: _, [] => by rw [sieve] <;> simp [List.sieve]
+    | _ :: _, [] => by rw [sieve]; simp [List.sieve]
     | true :: bs, x :: xs => congrArg (x :: ·) (pf bs xs)
     | false :: bs, _ :: xs => pf bs xs
   pf bs xs
@@ -137,7 +137,7 @@ def Schema.hasAppendedHead :
   ∀ (sch : @Schema η) (c : η) (τ : Type _) (hs : List Header),
   HasCol (c, τ) (Schema.append sch ((c, τ) :: hs))
 | [], _, _, _ => .hd
-| s :: ss, c, τ, _ => .tl (hasAppendedHead ss c τ _)
+| _ :: ss, c, τ, _ => .tl (hasAppendedHead ss c τ _)
 
 @[reducible]
 def Schema.hasNameOfAppend : {sch : @Schema η} →
@@ -196,8 +196,8 @@ theorem Schema.mem_map_of_HasName : ∀ (sch : @Schema η) (nm : η),
 
 @[simp] theorem Schema.length_map : ∀ (f : α → β) (xs : List α),
   Schema.length (Schema.map f xs) = Schema.length xs
-  | f, [] => rfl
-  | f, x :: xs => congrArg (·+1) $ length_map f xs
+  | _, [] => rfl
+  | f, _ :: xs => congrArg (·+1) $ length_map f xs
 
 @[reducible]
 def Schema.retypedFromSubschemaFueled :
@@ -233,8 +233,8 @@ def Schema.retypedFromSubschema {sch : @Schema η} (rs : RetypedSubschema sch) :
 def Schema.retypedSubschemaFueledHasSchemaName :
   ∀ {sch : @Schema η} {nm : η} (n : Nat) (rs : RetypedSubschema sch),
   n = Schema.length rs → HasName nm sch → HasName nm (Schema.retypedFromSubschemaFueled n rs)
-| sch, nm, n, [], hn, hnm => hn ▸ hnm
-| (_, _) :: _, nm, n + 1, ⟨(_, _), _⟩ :: rs', hn, pf =>
+| _, _, _, [], hn, hnm => hn ▸ hnm
+| (_, _) :: _, _, n + 1, ⟨(_, _), _⟩ :: rs', hn, pf =>
   retypedSubschemaFueledHasSchemaName n (Schema.map _ rs')
     (Schema.length_map _ rs' ▸ Nat.succ.inj hn) (Schema.hasRetypedName pf)
 
@@ -258,7 +258,7 @@ def Schema.retypedFromSubschemaHasNameOfRSToSchema :
   HasName nm rs.toSchema → HasName nm (Schema.retypedFromSubschema rs)
 | [], ⟨_, hrs⟩ :: _, _, _ => nomatch hrs
 | (_, _) :: _, [_], _, .tl h => nomatch h
-| sch, ⟨hdr, hnm⟩ :: rest, nmToFind, hntf =>
+| _, ⟨_, _⟩ :: _, _, hntf =>
   let hsch := Schema.schemaHasRetypedSubschemaName hntf
   retypedSubschemaHasSchemaName _ hsch
 
@@ -363,7 +363,7 @@ def Schema.hasNameOfFromCHeaders :
 | [], ⟨hdr, hpf⟩ :: _, _, _ => nomatch hpf
 | _ :: _, ⟨(nm, τ), hpf⟩ :: _, .(nm), .hd =>
   Schema.colImpliesName (τ := τ) hpf
-| _ :: _, ⟨hdr, hpf⟩ :: cs, nm, .tl h => hasNameOfFromCHeaders h
+| _ :: _, ⟨_, _⟩ :: cs, nm, .tl h => hasNameOfFromCHeaders h
 
 omit dec_η in
 theorem Schema.hasNameOfFromCHeaders_eq_1 :
@@ -392,15 +392,15 @@ def Schema.fromCHHasFromCH :
 @[reducible]
 def Schema.removeOtherDecCHHasCol {s₁ s₂ : @Schema η} :
   ∀ (x : (hdr : @Header η) × DecidableEq hdr.2 × s₂.HasCol hdr × s₁.HasCol hdr)
-    (hc : s₂.HasCol (c, τ)),
+    (_ : s₂.HasCol (c, τ)),
     (c, τ) ≠ x.1 →
     Schema.HasCol (c, τ) (s₁.removeOtherDecCH s₂ x) :=
-  λ x hc hneq => Schema.removeHeaderHasCol hneq _ hc
+  λ _ hc hneq => Schema.removeHeaderHasCol hneq _ hc
 
 @[reducible]
 def Schema.removeOtherDecCHsHasCol {s₁ s₂ : @Schema η} :
   ∀ (cs : ActionList (Schema.removeOtherDecCH s₁) s₂)
-    (hc : s₂.HasCol (c, τ)),
+    (_ : s₂.HasCol (c, τ)),
     (∀ {sch' : @Schema η} hdec hpf (hc : sch'.HasCol (c, τ)),
       NotT (ActionList.MemT ⟨(c, τ), hdec, hc, hpf⟩ cs)) →
     Schema.HasCol (c, τ) (s₁.removeOtherDecCHs s₂ cs)
@@ -408,9 +408,8 @@ def Schema.removeOtherDecCHsHasCol {s₁ s₂ : @Schema η} :
 | .cons x xs, hc, hnmem =>
   by
   unfold removeOtherDecCHs
-  apply removeOtherDecCHsHasCol
-  case hc =>
-    apply removeOtherDecCHHasCol _ hc
+  refine removeOtherDecCHsHasCol _ ?_ ?_
+  . apply removeOtherDecCHHasCol _ hc
     intro hneg
     cases x with | mk hdr rest =>
     cases rest with | mk x1 rest =>
@@ -438,7 +437,7 @@ theorem Schema.lookupType_of_colImpliesName :
   ∀ {sch: @Schema η} (nm : η) (τ : Type u) (h : sch.HasCol (nm, τ)),
   lookupType sch ⟨nm, colImpliesName h⟩ = τ
 | (nm, τ) :: _, .(nm), .(τ), .hd => rfl
-| (nm, τ) :: sch', nm', τ', .tl h => lookupType_of_colImpliesName nm' τ' h
+| (_, _) :: _, nm', τ', .tl h => lookupType_of_colImpliesName nm' τ' h
 
 theorem Schema.lookupTypeFromCHeadersUnique :
   ∀ {sch : @Schema η} (cs : List (CertifiedHeader sch))
@@ -451,13 +450,13 @@ theorem Schema.lookupTypeFromCHeadersUnique :
   rfl
 | (nm, τ) :: hs, ⟨(ch_nm, ch_τ), .tl h⟩ :: cs, ⟨.(ch_nm), .hd⟩ =>
   by
-  simp only [lookupType]
+  simp only
   simp only [hasNameOfFromCHeaders_eq_1]
   rw [@colImpliesName_eq_2 η hs (nm, τ) (ch_nm, ch_τ) h]
-  simp only [lookupType]
+  simp only
   apply lookupType_of_colImpliesName
 | (nm, τ) :: hs, ⟨_, pf⟩ :: cs, ⟨s_nm, .tl hn⟩ => by
-  simp only [lookupType]
+  simp only
   simp only [hasNameOfFromCHeaders_eq_2]
   exact lookupTypeFromCHeadersUnique cs ⟨s_nm, hn⟩
 
@@ -465,15 +464,15 @@ theorem Schema.lookupTypeFromCHeadersUnique :
 def Schema.hasNthCol :
   ∀ {schema : @Schema η} (n : Fin $ Schema.length schema),
   schema.HasCol (Schema.nth schema n.val n.isLt)
-| h :: hs, ⟨0, hlt⟩ => .hd
-| h :: hs, ⟨.succ n, hlt⟩ => .tl (hasNthCol ⟨n, Nat.lt_of_succ_lt_succ hlt⟩)
+| _ :: _, ⟨0, _⟩ => .hd
+| _ :: _, ⟨.succ n, hlt⟩ => .tl (hasNthCol ⟨n, Nat.lt_of_succ_lt_succ hlt⟩)
 
 @[reducible]
 def Schema.hasNthName :
   ∀ {schema : @Schema η} (n : Fin $ Schema.length schema),
   schema.HasName (Schema.nth schema n.val n.isLt).1
-| h :: hs, ⟨0, hlt⟩ => .hd
-| h :: hs, ⟨.succ n, hlt⟩ => .tl (hasNthName ⟨n, Nat.lt_of_succ_lt_succ hlt⟩)
+| _ :: _, ⟨0, _⟩ => .hd
+| _ :: _, ⟨.succ n, hlt⟩ => .tl (hasNthName ⟨n, Nat.lt_of_succ_lt_succ hlt⟩)
 
 @[reducible]
 def Schema.hasNameEqHeadOrTail :
@@ -487,7 +486,7 @@ def Schema.hasNameOfNthsHasName :
   ∀ {schema : @Schema η} {ns : List (Fin $ Schema.length schema)} {nm : η},
     Schema.HasName nm (Schema.nths schema ns) →
     schema.HasName nm
-| [], ⟨_, hlt⟩ :: ns, hdr, h => nomatch hlt
+| [], ⟨_, hlt⟩ :: _, _, _ => nomatch hlt
 -- TODO: the better approach would be to directly pattern-match on `h`, but this
 -- doesn't currently work:
 | hs, n :: ns, hdr, h =>
@@ -500,8 +499,8 @@ theorem Schema.lookup_nth :
     (Schema.nth schema n hn).snd =
     Schema.lookupType schema ⟨(Schema.nth schema n hn).fst,
                                Schema.hasNthName ⟨n, hn⟩⟩
-| h :: hs, 0, hn => rfl
-| h :: hs, .succ n, hn =>
+| _ :: _, 0, _ => rfl
+| _ :: _, .succ n, hn =>
   lookup_nth n (Nat.lt_of_succ_lt_succ hn)
 
 theorem Schema.hasNameEqHeadOrTail_inl (h : Schema.HasName nm ((nm, τ) :: hs)) :
@@ -531,7 +530,7 @@ theorem Schema.lookupType_nths_eq_lookupType :
 | sch, [], nm, pf => nomatch pf
 | (snm, sτ) :: sch, ⟨0, hlt⟩ :: ns, .(snm), .hd => by
   unfold Schema.hasNameOfNthsHasName
-  simp only [Schema.hasNameEqHeadOrTail, Schema.hasNthName, Schema.lookupType]
+  simp only [Schema.hasNameEqHeadOrTail, Schema.hasNthName]
   rfl
 | (snm, sτ) :: sch, ⟨0, hlt⟩ :: ns, nm, .tl h => by
   conv =>
@@ -559,7 +558,7 @@ theorem Schema.lookupType_nths_eq_lookupType :
     cases heqt
     have htoprove : hnths = .hd :=
       Schema.hasNameEqHeadOrTail_inl hnths (EqT.ofEq h)
-    simp only [Schema.nths, Schema.map, Schema.lookupType, htoprove]
+    simp only [Schema.nths, Schema.map, htoprove]
     unfold Schema.hasNameOfNthsHasName
-    simp only [Schema.hasNameEqHeadOrTail, Schema.hasNthName, Schema.lookupType]
+    simp only [Schema.hasNameEqHeadOrTail, Schema.hasNthName]
     apply Schema.lookup_nth

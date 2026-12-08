@@ -14,9 +14,9 @@ theorem List.sieve_sublist : (bs : List Bool) → (xs : List α) →
   Sublist (List.sieve bs xs) xs
 | [], [] => Sublist.slnil
 | [], x :: xs => List.sublist_self (x :: xs)
-| true :: bs, [] => Sublist.slnil
-| false :: bs, [] => Sublist.slnil
-| true :: bs, x :: xs => Sublist.cons₂ x (sieve_sublist bs xs)
+| true :: _, [] => Sublist.slnil
+| false :: _, [] => Sublist.slnil
+| true :: bs, x :: xs => Sublist.cons_cons x (sieve_sublist bs xs)
 | false :: bs, x :: xs => Sublist.cons x (sieve_sublist bs xs)
 
 theorem List.sieve_removeAllEq : (bs : List Bool) → (xs : List α) →
@@ -35,12 +35,12 @@ theorem List.sieve_removeAllEq : (bs : List Bool) → (xs : List α) →
 | false :: bs, x :: xs, h =>
   have ih := sieve_removeAllEq bs xs (Nat.succ.inj h)
   by rw [removeAllEq_singleton_hd_eq]
-     . simp only [length, sieve]
+     . simp only [sieve]
        exact ih
 
 -- BEGIN lemmas for `selectColumns1_spec2`
 theorem List.sieve_mem_iff_true_unique :
-  ∀ {i} {xs : List α} {bs : List Bool} (pf1 pf2) (hu : List.Unique xs),
+  ∀ {i} {xs : List α} {bs : List Bool} (pf1 pf2) (_ : List.Unique xs),
   xs.get ⟨i, pf1⟩ ∈ bs.sieve xs ↔ bs.get ⟨i, pf2⟩ = true
 | 0, x :: xs, false :: bs, pf1, pf2, .cons hnmem hu' =>
   Iff.intro
@@ -76,21 +76,21 @@ theorem List.sieve_mem_iff_true_unique :
       . apply Nat.lt_of_succ_lt_succ pf2
       . exact hu'
       . exact hb)
-termination_by i xs bs pf1 pf2 hu => sizeOf xs + sizeOf bs
+termination_by i xs bs _ _ _ => sizeOf xs + sizeOf bs
 
 theorem List.mem_map_sieve_of_mem_map {f : α → β} {x : α}
   : ∀ {xs : List α} {bs : List Bool}, f x ∈ map f (sieve bs xs) → f x ∈ map f xs
 | [], [], h => nomatch h
-| x' :: xs, [], h => h
-| x' :: xs, false :: bs, h => Mem.tail _ $ mem_map_sieve_of_mem_map h
-| x' :: xs, true :: bs, h =>
+| _ :: _, [], h => h
+| _ :: _, false :: _, h => Mem.tail _ $ mem_map_sieve_of_mem_map h
+| _ :: _, true :: _, h =>
   match mem_cons.mp h with
   | .inl heq => heq ▸ Mem.head _
   | .inr hmem => Mem.tail _ $ mem_map_sieve_of_mem_map hmem
 
 theorem List.sieve_map_mem_iff_true_unique :
   ∀ {i} {xs : List α} {bs : List Bool} (pf1 pf2) (f : α → β)
-    (hu : List.Unique (xs.map f)),
+    (_ : List.Unique (xs.map f)),
   (xs.map f).get ⟨i, length_map f (as := xs) ▸ pf1⟩ ∈ (bs.sieve xs).map f
   ↔ bs.get ⟨i, pf2⟩ = true := by
   intro i xs bs pf1 pf2 f hu
@@ -129,7 +129,7 @@ theorem List.sieve_map_mem_iff_true_unique :
       | b :: bs, x :: xs =>
       cases b with
       | true => exact Mem.head _
-      | false => simp [get, map] at hget
+      | false => simp [get] at hget
     | succ i ih =>
       match bs, xs, hu with
       | b :: bs, x :: xs, .cons hnmem hu =>

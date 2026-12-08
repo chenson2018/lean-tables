@@ -17,10 +17,10 @@ theorem Nat.lt_of_sub_add {m k n : Nat} (hkm : k < m) (hn : n > 0) :
   Nat.sub_lt_sub_left hkm (Nat.lt_add_of_pos_right hn)
 
 theorem Int.natAbs_of_nonneg_eq_toNat : ∀ z : Int, z ≥ 0 → z.natAbs = z.toNat
-  | ofNat n, h => rfl
+  | ofNat _, _ => rfl
 
 theorem Int.add_neg_eq_sub_natAbs (m : Int) : ∀ n, n < 0 → m + n = m - n.natAbs
-  | negSucc n, h => rfl
+  | negSucc _, _ => rfl
 
 -- -- TODO: decide whether to use this or `Fin.instOfNat`
 -- instance (k : Nat) : OfNat (Fin k.succ) n :=

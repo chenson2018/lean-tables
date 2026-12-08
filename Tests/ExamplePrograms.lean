@@ -248,7 +248,7 @@ def quizNatCH (i : Fin 4) :
   repeat (
     rename_i val
     cases val
-    . repeat constructor
+    . repeat constructor!
   )
   contradiction
 

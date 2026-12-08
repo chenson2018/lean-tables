@@ -8,7 +8,7 @@ Basic list functions and lemmas.
 
 def List.certifiedMap {α β} :
   (xs : List α) → ((x : α) → List.MemT x xs → β) → List β
-| [], f => []
+| [], _ => []
 | x :: xs, f =>
   f x (MemT.hd x xs) :: certifiedMap xs (λ x' pf => f x' $ MemT.tl _ pf)
 
@@ -30,7 +30,7 @@ def List.depFoldr {κ : List α → Type _} :
   (∀ {xs : List α} (x : α), κ xs → κ (x :: xs)) →
   κ [] →
   κ xs
-| [], f, z => z
+| [], _, z => z
 | x :: xs, f, z => f x (depFoldr xs f z)
 
 def List.zipExtendingNone : List α → List (Option β) → List (α × Option β)
@@ -41,18 +41,18 @@ def List.zipExtendingNone : List α → List (Option β) → List (α × Option 
 def List.memT_somes_of_memT {α} : ∀ {x : α} {xs : List (Option α)},
   List.MemT (some x) xs → List.MemT x xs.somes
 | x, .(some x) :: xs, .hd .(some x) .(xs) => .hd x xs.somes
-| x, (some y) :: xs, .tl .(some y) htl => .tl y $ memT_somes_of_memT htl
+| _, (some y) :: _, .tl .(some y) htl => .tl y $ memT_somes_of_memT htl
 | x, none :: xs, .tl _ htl => @memT_somes_of_memT α x xs htl
 
 def List.memT_map_of_memT {α β} (f : α → β) {x : α} :
   ∀ {xs : List α}, MemT x xs → MemT (f x) (map f xs)
-| .(x) :: xs, .hd _ _ => .hd _ _
-| _ :: xs, .tl _ htl => .tl _ <| memT_map_of_memT _ htl
+| .(x) :: _, .hd _ _ => .hd _ _
+| _ :: _, .tl _ htl => .tl _ <| memT_map_of_memT _ htl
 
 def List.vEnumFrom (xs : List α) :
   (n : Nat) → (ys : List α) → (n + ys.length ≤ xs.length) →
   List (Fin xs.length × α)
-| n, [], _ => []
+| _, [], _ => []
 | n, y :: ys, pf =>
   (⟨n, Nat.lt_of_lt_add_left pf⟩, y) ::
   vEnumFrom xs (n + 1) ys (Eq.subst (motive := (· ≤ length xs))
@@ -65,15 +65,15 @@ theorem List.length_vEnumFrom (xs : List α) :
   ∀ (ys : List α) (n : Nat) (pf : n + ys.length ≤ xs.length),
   (vEnumFrom xs n ys pf).length = ys.length
 | [], _, _ => rfl
-| y :: ys, n, pf => congrArg (·+1) (length_vEnumFrom xs ys (n + 1) _)
+| _ :: ys, n, _ => congrArg (·+1) (length_vEnumFrom xs ys (n + 1) _)
 
 theorem List.length_verifiedEnum : ∀ (xs : List α),
   xs.verifiedEnum.length = xs.length
 | [] => rfl
-| x :: xs => congrArg (·+1) (length_vEnumFrom _ _ _ _)
+| _ :: _ => congrArg (·+1) (length_vEnumFrom _ _ _ _)
 
 theorem List.zip_length_eq_of_length_eq :
-  ∀ (xs : List α) (ys : List β) (h : xs.length = ys.length),
+  ∀ (xs : List α) (ys : List β) (_ : xs.length = ys.length),
     (List.zip xs ys).length = xs.length
 | [], [], _ => rfl
 | (x :: xs), (y :: ys), h =>
@@ -85,7 +85,7 @@ theorem List.zip_length_eq_of_length_eq :
   congrArg (λ x => x + 1) ih
 
 theorem List.length_take_of_lt :
-  ∀ (n : Nat) (xs : List α) (h : n < xs.length),
+  ∀ (n : Nat) (xs : List α) (_ : n < xs.length),
     length (List.take n xs) = n
 | _, [], h => by cases h
 | 0, _, _ => by simp only [take, length]
@@ -98,7 +98,7 @@ theorem List.length_take_of_lt :
 theorem List.map_map_append {α β γ δ : Type _} :
   ∀ (xs : List α) (ys : List β) (f : γ → δ) (g : α → γ) (h : β → γ),
   map f (map g xs ++ map h ys) = map (f ∘ g) xs ++ map (f ∘ h) ys
-| [], ys, f, g, h => map_map
+| [], _, _, _, _ => map_map
 | x :: xs, ys, f, g, h => congrArg (f (g x) :: ·) (map_map_append xs ys f g h)
 
 theorem List.sum_map_const {xs : List α} {f} (k : Nat) :
@@ -117,31 +117,31 @@ theorem List.length_zipExtendingNone :
     (List.zipExtendingNone xs ys).length = xs.length
 | [], [] => rfl
 | [], _ :: _ => rfl
-| x :: xs, [] => List.length_map (·, none)
+| _ :: _, [] => List.length_map (·, none)
 | (_ :: xs), (_ :: ys) =>
   have ih := length_zipExtendingNone xs ys
   congrArg (· + 1) ih
 
 theorem List.sublist_self : ∀ (xs : List α), Sublist xs xs
 | [] => Sublist.slnil
-| x :: xs => Sublist.cons₂ x (sublist_self xs)
+| x :: xs => Sublist.cons_cons x (sublist_self xs)
 
 theorem List.singleton_sublist_of_mem (y : α) :
   ∀ (xs : List α), y ∈ xs → Sublist [y] xs
-| .(y) :: xs, List.Mem.head _ => Sublist.cons₂ y (nil_sublist xs)
+| .(y) :: xs, List.Mem.head _ => Sublist.cons_cons y (nil_sublist xs)
 | x :: xs, List.Mem.tail .(x) h =>
   Sublist.cons x (singleton_sublist_of_mem y xs h)
 
 theorem List.map_sublist_of_sublist :
   (xs : List α) → (ys : List α) → (f : α → β) → Sublist xs ys →
     Sublist (xs.map f) (ys.map f)
-| [], ys, f, h => nil_sublist (map f ys)
+| [], ys, f, _ => nil_sublist (map f ys)
 | xs, x :: ys, f, Sublist.cons _ h =>
   have ih := map_sublist_of_sublist xs ys f h
   Sublist.cons (f x) ih
-| x :: xs, _ :: ys, f, Sublist.cons₂ _ h =>
+| x :: xs, _ :: ys, f, Sublist.cons_cons _ h =>
   have ih := map_sublist_of_sublist xs ys f h
-  Sublist.cons₂ (f x) ih
+  Sublist.cons_cons (f x) ih
 
 theorem List.get_mem_cons_of_head_not_mem_getee {y :α} {xs ys : List α} {i} :
   xs.get i ∈ y :: ys → y ∉ xs → xs.get i ∈ ys :=
@@ -153,8 +153,8 @@ theorem List.get_mem_cons_of_head_not_mem_getee {y :α} {xs ys : List α} {i} :
   | .inl heq => absurd heq hneq_lem
 
 theorem List.mem_append_singleton : ∀ (x : α) (xs : List α), x ∈ xs ++ [x]
-| x, [] => List.Mem.head _
-| x, y :: ys => List.Mem.tail _ (mem_append_singleton x ys)
+| _, [] => List.Mem.head _
+| x, _ :: ys => List.Mem.tail _ (mem_append_singleton x ys)
 
 theorem List.mem_append_comm {v : α} {xs ys : List α} :
   v ∈ xs ++ ys ↔ v ∈ ys ++ xs :=
